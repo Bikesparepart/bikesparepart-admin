@@ -3,7 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Download, Loader2, ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { toast } from 'sonner';
 import { FilterBar, SearchInput, SelectFilter } from '@/components/common/filters';
 import { EmptyState, PageHeader, RequirePermission, TableState } from '@/components/common/page';
@@ -20,7 +21,10 @@ import { dateStamp, downloadCsv } from '@/lib/spreadsheet';
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES, type OrderListItem, type Paginated } from '@/types/api';
 
 function OrdersTable() {
-  const list = useListState({ status: '', paymentStatus: '', paymentMethod: '' });
+  // The dashboard links here with ?status=PLACED.
+  const urlStatus = useSearchParams().get('status') ?? '';
+  const status = (ORDER_STATUSES as readonly string[]).includes(urlStatus) ? urlStatus : '';
+  const list = useListState({ status, paymentStatus: '', paymentMethod: '' });
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const params = { ...list.params, sortOrder: list.sort?.order ?? 'desc', sortBy: undefined, from: fromDateInput(from), to: fromDateInput(to, true) };
@@ -137,7 +141,9 @@ function OrdersTable() {
 export default function OrdersPage() {
   return (
     <RequirePermission permissions={['orders.read']}>
-      <OrdersTable />
+      <Suspense>
+        <OrdersTable />
+      </Suspense>
     </RequirePermission>
   );
 }

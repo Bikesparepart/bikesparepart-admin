@@ -104,9 +104,9 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>(backend(path), { method: 'PATCH', body: JSON.stringify(body) }),
   delete: <T = void>(path: string) => request<T>(backend(path), { method: 'DELETE' }),
   /** Uploads one image to Supabase Storage through the API; returns its public URL. */
-  uploadImage: (folder: 'products' | 'brands' | 'categories' | 'promotions', file: File) => {
+  uploadImage: (folder: 'products' | 'brands' | 'categories' | 'promotions' | 'diagrams', file: File | Blob, fileName?: string) => {
     const form = new FormData();
-    form.append('file', file);
+    form.append('file', file, fileName ?? (file instanceof File ? file.name : 'image'));
     return request<UploadedImage>(backend(`uploads/images/${folder}`), { method: 'POST', body: form });
   },
 };

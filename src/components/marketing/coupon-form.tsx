@@ -108,6 +108,8 @@ export function CouponForm({ coupon, submitting, readOnly, onSubmit }: { coupon?
   const scopeError = scopeProblem(d.scope);
   const set = (patch: Partial<Draft>) => setD((cur) => ({ ...cur, ...patch }));
   const show = (k: string) => (touched ? errors[k] : undefined);
+  // Past orders refer to a redeemed coupon by its code, so the API refuses to rename it.
+  const codeLocked = (coupon?.redemptionCount ?? 0) > 0;
 
   return (
     <form
@@ -122,8 +124,26 @@ export function CouponForm({ coupon, submitting, readOnly, onSubmit }: { coupon?
         <div className="grid content-start gap-6 lg:col-span-2">
           <Section title="Coupon">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Code" htmlFor="c-code" required error={show('code')} hint="Customers type this at checkout. Upper-case.">
-                <Input id="c-code" className="font-mono uppercase" value={d.code} onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/\s/g, '') })} maxLength={30} />
+              <Field
+                label="Code"
+                htmlFor="c-code"
+                required
+                error={show('code')}
+                hint={
+                  codeLocked
+                    ? `Locked: used in ${coupon!.redemptionCount} order${coupon!.redemptionCount === 1 ? '' : 's'}. To use a new code, Duplicate this coupon and deactivate this one.`
+                    : 'Customers type this at checkout. Upper-case.'
+                }
+              >
+                <Input
+                  id="c-code"
+                  className={codeLocked ? 'cursor-not-allowed bg-muted font-mono uppercase text-muted-foreground' : 'font-mono uppercase'}
+                  value={d.code}
+                  readOnly={codeLocked}
+                  aria-readonly={codeLocked || undefined}
+                  onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/\s/g, '') })}
+                  maxLength={30}
+                />
               </Field>
               <Field label="Campaign name" htmlFor="c-name" required error={show('campaignName')}>
                 <Input id="c-name" value={d.campaignName} onChange={(e) => set({ campaignName: e.target.value })} maxLength={120} />

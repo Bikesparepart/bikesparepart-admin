@@ -1,96 +1,93 @@
 import {
-  BadgePercent,
-  Bike,
-  Boxes,
-  FileClock,
-  FolderTree,
-  IndianRupee,
+  BarChart3,
   LayoutDashboard,
-  Link2,
   type LucideIcon,
-  Megaphone,
   Package,
   Settings,
-  ShieldCheck,
   ShoppingCart,
-  Tags,
-  TrendingUp,
-  UserCog,
+  Tag,
   Users,
   Warehouse,
 } from 'lucide-react';
 import type { Permission } from '@/types/api';
 
-export interface NavItem {
+export interface NavTab {
   title: string;
   href: string;
-  icon: LucideIcon;
-  /** All listed permissions are required to show the item. */
+  /** All listed permissions are required to show the tab. */
   permissions: Permission[];
 }
 
-export interface NavGroup {
-  title: string | null;
-  items: NavItem[];
+/**
+ * A sidebar entry. Related pages are grouped as tabs shown above the page, so
+ * the sidebar stays short; the entry links to the first tab the admin may open.
+ */
+export interface NavSection {
+  title: string;
+  icon: LucideIcon;
+  tabs: NavTab[];
 }
 
-export const NAVIGATION: NavGroup[] = [
-  { title: null, items: [{ title: 'Dashboard', href: '/', icon: LayoutDashboard, permissions: ['dashboard.read'] }] },
+export const NAVIGATION: NavSection[] = [
+  { title: 'Dashboard', icon: LayoutDashboard, tabs: [{ title: 'Dashboard', href: '/', permissions: ['dashboard.read'] }] },
+  { title: 'Orders', icon: ShoppingCart, tabs: [{ title: 'Orders', href: '/orders', permissions: ['orders.read'] }] },
   {
-    title: 'Catalogue',
-    items: [
-      { title: 'Products', href: '/products', icon: Package, permissions: ['catalog.read'] },
-      { title: 'Brands', href: '/brands', icon: Tags, permissions: ['catalog.read'] },
-      { title: 'Bike Models', href: '/models', icon: Bike, permissions: ['catalog.read'] },
-      { title: 'Categories', href: '/categories', icon: FolderTree, permissions: ['catalog.read'] },
-      { title: 'Assemblies', href: '/categories?level=ASSEMBLY', icon: Boxes, permissions: ['catalog.read'] },
-      { title: 'Fitment', href: '/fitment', icon: Link2, permissions: ['catalog.read'] },
+    title: 'Products',
+    icon: Package,
+    tabs: [
+      { title: 'Products', href: '/products', permissions: ['catalog.read'] },
+      { title: 'Catalogues', href: '/catalogues', permissions: ['catalog.read'] },
+      { title: 'Brands', href: '/brands', permissions: ['catalog.read'] },
+      { title: 'Bike models', href: '/models', permissions: ['catalog.read'] },
+      { title: 'Categories', href: '/categories', permissions: ['catalog.read'] },
+      { title: 'Fitment', href: '/fitment', permissions: ['catalog.read'] },
     ],
   },
   {
-    title: 'Commerce',
-    items: [
-      { title: 'Pricing', href: '/pricing', icon: IndianRupee, permissions: ['pricing.read'] },
-      { title: 'Inventory', href: '/inventory', icon: Warehouse, permissions: ['inventory.read'] },
-      { title: 'Orders', href: '/orders', icon: ShoppingCart, permissions: ['orders.read'] },
-      { title: 'Customers', href: '/customers', icon: Users, permissions: ['customers.read'] },
+    title: 'Stock & prices',
+    icon: Warehouse,
+    tabs: [
+      { title: 'Stock', href: '/inventory', permissions: ['inventory.read'] },
+      { title: 'Prices', href: '/pricing', permissions: ['pricing.read'] },
     ],
   },
+  { title: 'Customers', icon: Users, tabs: [{ title: 'Customers', href: '/customers', permissions: ['customers.read'] }] },
   {
-    title: 'Marketing',
-    items: [
-      { title: 'Coupons', href: '/coupons', icon: BadgePercent, permissions: ['marketing.read'] },
-      { title: 'Offers & Promotions', href: '/promotions', icon: Megaphone, permissions: ['marketing.read'] },
+    title: 'Offers',
+    icon: Tag,
+    tabs: [
+      { title: 'Coupons', href: '/coupons', permissions: ['marketing.read'] },
+      { title: 'Promotions', href: '/promotions', permissions: ['marketing.read'] },
     ],
   },
-  { title: null, items: [{ title: 'Reports', href: '/reports', icon: TrendingUp, permissions: ['reports.read'] }] },
+  { title: 'Reports', icon: BarChart3, tabs: [{ title: 'Reports', href: '/reports', permissions: ['reports.read'] }] },
   {
-    title: 'Administration',
-    items: [
-      { title: 'Admin Users', href: '/admin-users', icon: UserCog, permissions: ['admins.manage'] },
-      { title: 'Roles & Permissions', href: '/roles', icon: ShieldCheck, permissions: ['admins.manage'] },
-      { title: 'Settings', href: '/settings', icon: Settings, permissions: [] },
-      { title: 'Audit Logs', href: '/audit-logs', icon: FileClock, permissions: ['audit.read'] },
+    title: 'Settings',
+    icon: Settings,
+    tabs: [
+      { title: 'General', href: '/settings', permissions: [] },
+      { title: 'Admin users', href: '/admin-users', permissions: ['admins.manage'] },
+      { title: 'Roles', href: '/roles', permissions: ['admins.manage'] },
+      { title: 'Activity log', href: '/audit-logs', permissions: ['audit.read'] },
     ],
   },
 ];
 
-/** Breadcrumb labels for the first path segment. */
-export const SECTION_LABELS: Record<string, { label: string; group?: string }> = {
-  products: { label: 'Products', group: 'Catalogue' },
-  brands: { label: 'Brands', group: 'Catalogue' },
-  models: { label: 'Bike Models', group: 'Catalogue' },
-  categories: { label: 'Categories', group: 'Catalogue' },
-  fitment: { label: 'Fitment', group: 'Catalogue' },
-  pricing: { label: 'Pricing', group: 'Commerce' },
-  inventory: { label: 'Inventory', group: 'Commerce' },
-  orders: { label: 'Orders', group: 'Commerce' },
-  customers: { label: 'Customers', group: 'Commerce' },
-  coupons: { label: 'Coupons', group: 'Marketing' },
-  promotions: { label: 'Offers & Promotions', group: 'Marketing' },
-  reports: { label: 'Reports' },
-  'admin-users': { label: 'Admin Users', group: 'Administration' },
-  roles: { label: 'Roles & Permissions', group: 'Administration' },
-  settings: { label: 'Settings', group: 'Administration' },
-  'audit-logs': { label: 'Audit Logs', group: 'Administration' },
-};
+/** First path segment of a URL path: "/products/123" → "products", "/" → "". */
+export const firstSegment = (path: string) => path.split('?')[0]!.split('/').filter(Boolean)[0] ?? '';
+
+/** The section a path belongs to, matched on its first segment. */
+export function sectionFor(pathname: string): NavSection | undefined {
+  const segment = firstSegment(pathname);
+  return NAVIGATION.find((section) => section.tabs.some((tab) => firstSegment(tab.href) === segment));
+}
+
+/** Breadcrumb labels for the first path segment, derived from NAVIGATION. */
+export const SECTION_LABELS: Record<string, { label: string; group?: string }> = Object.fromEntries(
+  NAVIGATION.flatMap((section) =>
+    section.tabs.map((tab) => [
+      firstSegment(tab.href),
+      { label: tab.title, group: section.tabs.length > 1 && tab.title !== section.title ? section.title : undefined },
+    ]),
+  ),
+);

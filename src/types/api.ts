@@ -621,3 +621,69 @@ export interface UploadedImage {
   contentType: string;
   size: number;
 }
+
+// ---------- Parts catalogues ----------
+
+export const CATALOGUE_STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const;
+export type CatalogueStatus = (typeof CATALOGUE_STATUSES)[number];
+
+export interface Hotspot {
+  figNo: string;
+  /** Fraction 0..1 of the diagram width. */
+  x: number;
+  /** Fraction 0..1 of the diagram height. */
+  y: number;
+}
+
+export interface CatalogueSummary {
+  id: string;
+  title: string;
+  docNo: string | null;
+  revision: string | null;
+  fileName: string;
+  pageCount: number;
+  status: CatalogueStatus;
+  plateCount: number;
+  itemCount: number;
+  publishedAt: ISODate | null;
+  model: { id: string; name: string; brand: { id: string; name: string; slug: string } };
+  brand: { id: string; name: string; slug: string };
+  createdBy: { id: string; fullName: string } | null;
+  createdAt: ISODate;
+  updatedAt: ISODate;
+}
+
+export interface CataloguePlate {
+  id: string;
+  plateNo: string;
+  title: string;
+  sortOrder: number;
+  category: { id: string; name: string } | null;
+  diagramUrl: string | null;
+  thumbUrl: string | null;
+  diagramWidth: number | null;
+  diagramHeight: number | null;
+  hotspots: Hotspot[];
+  itemCount: number;
+  activeCount: number;
+}
+
+export interface CatalogueDetail extends CatalogueSummary {
+  plates: CataloguePlate[];
+}
+
+export interface CataloguePlateItem {
+  id: string;
+  figNo: string;
+  description: string;
+  quantity: string;
+  remarks: string | null;
+  part: { id: string; partNumber: string; name: string; status: ProductStatus; price: number; stock: number };
+}
+
+export interface PlateUpsertResult {
+  plate: CataloguePlate;
+  createdParts: number;
+  linkedParts: number;
+  skippedRows: string[];
+}

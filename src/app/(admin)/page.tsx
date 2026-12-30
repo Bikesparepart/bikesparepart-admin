@@ -1,60 +1,73 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, PackagePlus, Upload } from 'lucide-react';
+import { ArrowRight, PackagePlus } from 'lucide-react';
 import Link from 'next/link';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { EmptyState, ErrorState, PageHeader, Section, StatCard } from '@/components/common/page';
+import type { ReactNode } from 'react';
+import { Bar, BarChart, XAxis } from 'recharts';
+import { EmptyState, ErrorState, PageHeader, Section } from '@/components/common/page';
 import { StatusBadge } from '@/components/common/status-badge';
 import { Button } from '@/components/ui/button';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/hooks/use-session';
 import { api } from '@/lib/api';
-import { formatDate, formatDateTime, formatMoney, formatMoneyCompact, formatNumber } from '@/lib/format';
+import { formatMoney, formatNumber } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { DashboardSummary, SalesSeries } from '@/types/api';
 
-const chartConfig = { orderValue: { label: 'Order value', color: 'var(--chart-1)' } } satisfies ChartConfig;
+const LIST_SIZE = 5;
+const chartConfig = { orderValue: { label: 'Sales', color: 'var(--chart-1)' } } satisfies ChartConfig;
+
+function greeting(date = new Date()): string {
+  const hour = date.getHours();
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+/** A number that opens the list behind it. Turns amber or red only when it needs action. */
+function Metric({ label, value, hint, href, tone }: { label: string; value: ReactNode; hint?: ReactNode; href: string; tone?: 'warning' | 'danger' }) {
+  return (
+    <Link href={href} className="group rounded-lg border bg-card p-4 transition-colors hover:border-slate-300 hover:bg-slate-50">
+      <p className="flex items-center justify-between text-sm text-muted-foreground">
+        {label}
+        <ArrowRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+      </p>
+      <p className={cn('mt-1 text-3xl font-semibold tabular-nums', tone === 'warning' && 'text-amber-600', tone === 'danger' && 'text-brand')}>{value}</p>
+      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
+    </Link>
+  );
+}
+
+function ViewAll({ href }: { href: string }) {
+  return (
+    <Button variant="link" size="sm" className="h-auto p-0" asChild>
+      <Link href={href}>View all</Link>
+    </Button>
+  );
+}
 
 function SalesChart() {
   const sales = useQuery({ queryKey: ['dashboard', 'sales'], queryFn: () => api.get<SalesSeries>('dashboard/sales', { interval: 'day' }) });
+  const totals = sales.data?.totals;
   return (
     <Section
-      title="Order value, last 30 days"
-      description="Non-cancelled orders by day (IST). No payment gateway is connected, so this is order value, not collected revenue."
+      title="Sales, last 30 days"
+      description={totals ? `${formatMoney(totals.orderValue)} from ${formatNumber(totals.orders)} orders · cancelled orders excluded` : undefined}
     >
       {sales.isLoading ? (
-        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-48 w-full" />
       ) : sales.error ? (
         <ErrorState error={sales.error} onRetry={() => void sales.refetch()} />
-      ) : sales.data && sales.data.totals.orders === 0 ? (
-        <EmptyState title="No orders in the last 30 days" description="The chart fills in as customers place orders in the mobile app." />
+      ) : totals?.orders === 0 ? (
+        <EmptyState title="No orders in the last 30 days" />
       ) : sales.data ? (
-        <>
-          <div className="mb-3 flex gap-6 text-sm">
-            <span>
-              <span className="text-muted-foreground">Orders </span>
-              <span className="font-semibold tabular-nums">{formatNumber(sales.data.totals.orders)}</span>
-            </span>
-            <span>
-              <span className="text-muted-foreground">Order value </span>
-              <span className="font-semibold tabular-nums">{formatMoney(sales.data.totals.orderValue)}</span>
-            </span>
-            <span>
-              <span className="text-muted-foreground">Coupon discounts </span>
-              <span className="font-semibold tabular-nums">{formatMoney(sales.data.totals.discount)}</span>
-            </span>
-          </div>
-          <ChartContainer config={chartConfig} className="h-64 w-full">
-            <BarChart data={sales.data.series} margin={{ left: 0, right: 8 }}>
-              <CartesianGrid vertical={false} />
-              <XAxis dataKey="period" tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} minTickGap={16} />
-              <YAxis tickLine={false} axisLine={false} width={64} tickFormatter={(v: number) => formatMoneyCompact(v)} />
-              <ChartTooltip content={<ChartTooltipContent formatter={(value) => formatMoney(Number(value))} />} />
-              <Bar dataKey="orderValue" fill="var(--color-orderValue)" radius={[3, 3, 0, 0]} />
-            </BarChart>
-          </ChartContainer>
-        </>
+        <ChartContainer config={chartConfig} className="h-48 w-full">
+          <BarChart data={sales.data.series} margin={{ left: 0, right: 0 }}>
+            <XAxis dataKey="period" tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} minTickGap={24} />
+            <ChartTooltip content={<ChartTooltipContent formatter={(value) => formatMoney(Number(value))} />} />
+            <Bar dataKey="orderValue" fill="var(--color-orderValue)" radius={[3, 3, 0, 0]} />
+          </BarChart>
+        </ChartContainer>
       ) : null}
     </Section>
   );
@@ -67,70 +80,81 @@ export default function DashboardPage() {
     queryFn: () => api.get<DashboardSummary>('dashboard'),
     enabled: can('dashboard.read'),
   });
+  const firstName = admin.fullName.split(' ')[0];
+  const header = (
+    <PageHeader
+      title={`${greeting()}, ${firstName}`}
+      description="Here's how the store is doing today."
+      actions={
+        can('catalog.write') ? (
+          <Button asChild>
+            <Link href="/products/new">
+              <PackagePlus /> Add product
+            </Link>
+          </Button>
+        ) : null
+      }
+    />
+  );
 
   if (!can('dashboard.read')) {
     return (
       <>
-        <PageHeader title={`Welcome, ${admin.fullName}`} description={admin.roleLabel} />
-        <EmptyState title="The dashboard is not part of your role" description="Use the navigation to open the areas you work in." />
+        {header}
+        <EmptyState title="The dashboard is not part of your role" description="Use the menu to open the areas you work in." />
       </>
     );
   }
 
   const data = summary.data;
+  const toConfirm = data?.orders?.byStatus.PLACED ?? 0;
+  const lowStockList = (data?.lowStockAlerts ?? []).slice(0, LIST_SIZE);
+
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        description={data ? `Updated ${formatDateTime(data.generatedAt)}` : 'Store overview'}
-        actions={
-          can('catalog.write') ? (
-            <>
-              <Button variant="outline" asChild>
-                <Link href="/products/import">
-                  <Upload /> Import products
-                </Link>
-              </Button>
-              <Button asChild>
-                <Link href="/products/new">
-                  <PackagePlus /> Add product
-                </Link>
-              </Button>
-            </>
-          ) : null
-        }
-      />
+      {header}
       {summary.isLoading ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {Array.from({ length: 8 }, (_, i) => (
-            <Skeleton key={i} className="h-24" />
-          ))}
+        <div className="grid gap-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-28" />
+            ))}
+          </div>
+          <Skeleton className="h-64" />
         </div>
       ) : summary.error ? (
         <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
       ) : data ? (
         <div className="grid gap-6">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {data.catalog ? (
-              <>
-                <StatCard label="Products" value={formatNumber(data.catalog.totalProducts)} hint={`${formatNumber(data.catalog.activeProducts)} active · ${formatNumber(data.catalog.draftProducts)} draft`} />
-                <StatCard label="Inactive products" value={formatNumber(data.catalog.inactiveProducts)} />
-                <StatCard label="Low stock" value={formatNumber(data.catalog.lowStock)} tone={data.catalog.lowStock ? 'warning' : 'default'} hint="Active, at or below threshold" />
-                <StatCard label="Out of stock" value={formatNumber(data.catalog.outOfStock)} tone={data.catalog.outOfStock ? 'danger' : 'default'} hint="Active, zero available" />
-              </>
-            ) : null}
             {data.orders ? (
               <>
-                <StatCard label="Orders today" value={formatNumber(data.orders.todayOrders)} hint={`${formatNumber(data.orders.totalOrders)} all time`} />
-                <StatCard label="Order value today" value={formatMoney(data.orders.todayOrderValue)} hint="Excludes cancelled orders" />
-                <StatCard label="Awaiting confirmation" value={formatNumber(data.orders.byStatus.PLACED ?? 0)} tone={data.orders.byStatus.PLACED ? 'warning' : 'default'} />
-                <StatCard label="Lifetime order value" value={formatMoney(data.orders.orderValue)} hint="Not collected revenue" />
+                <Metric label="Orders today" value={formatNumber(data.orders.todayOrders)} hint={`${formatMoney(data.orders.todayOrderValue)} in sales`} href="/orders" />
+                <Metric
+                  label="To confirm"
+                  value={formatNumber(toConfirm)}
+                  hint={toConfirm ? 'New orders waiting for you' : 'All caught up'}
+                  href="/orders?status=PLACED"
+                  tone={toConfirm ? 'warning' : undefined}
+                />
               </>
             ) : null}
-            {data.marketing ? (
+            {data.catalog && can('inventory.read') ? (
               <>
-                <StatCard label="Active coupons" value={formatNumber(data.marketing.activeCoupons)} />
-                <StatCard label="Live campaigns" value={formatNumber(data.marketing.activeCampaigns)} />
+                <Metric
+                  label="Low stock"
+                  value={formatNumber(data.catalog.lowStock)}
+                  hint="Running low, reorder soon"
+                  href="/inventory?stock=low"
+                  tone={data.catalog.lowStock ? 'warning' : undefined}
+                />
+                <Metric
+                  label="Out of stock"
+                  value={formatNumber(data.catalog.outOfStock)}
+                  hint="Customers can't buy these"
+                  href="/inventory?stock=out"
+                  tone={data.catalog.outOfStock ? 'danger' : undefined}
+                />
               </>
             ) : null}
           </div>
@@ -139,19 +163,21 @@ export default function DashboardPage() {
 
           <div className="grid gap-6 xl:grid-cols-2">
             {data.orders ? (
-              <Section title="Recent orders" actions={<Button variant="link" size="sm" asChild><Link href="/orders">View all</Link></Button>}>
+              <Section title="Latest orders" actions={can('orders.read') ? <ViewAll href="/orders" /> : null}>
                 {data.orders.recentOrders.length === 0 ? (
                   <EmptyState title="No orders yet" />
                 ) : (
-                  <ul className="divide-y">
-                    {data.orders.recentOrders.map((o) => (
-                      <li key={o.id} className="flex items-center gap-3 py-2 text-sm">
-                        <Link href={`/orders/${o.id}`} className="font-mono text-xs hover:underline">
-                          {o.orderCode}
+                  <ul className="-my-2 divide-y">
+                    {data.orders.recentOrders.slice(0, LIST_SIZE).map((o) => (
+                      <li key={o.id}>
+                        <Link href={`/orders/${o.id}`} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 text-sm hover:bg-slate-50">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{o.customer}</span>
+                            <span className="block font-mono text-xs text-muted-foreground">{o.orderCode}</span>
+                          </span>
+                          <StatusBadge status={o.status} />
+                          <span className="w-20 text-right tabular-nums">{formatMoney(o.total)}</span>
                         </Link>
-                        <span className="min-w-0 flex-1 truncate">{o.customer}</span>
-                        <StatusBadge status={o.status} />
-                        <span className="w-24 text-right tabular-nums">{formatMoney(o.total)}</span>
                       </li>
                     ))}
                   </ul>
@@ -160,70 +186,22 @@ export default function DashboardPage() {
             ) : null}
 
             {data.lowStockAlerts ? (
-              <Section title="Low-stock alerts" description="Active products at or below their threshold" actions={can('inventory.read') ? <Button variant="link" size="sm" asChild><Link href="/inventory">Inventory</Link></Button> : null}>
-                {data.lowStockAlerts.length === 0 ? (
+              <Section title="Running low" actions={can('inventory.read') ? <ViewAll href="/inventory?stock=low" /> : null}>
+                {lowStockList.length === 0 ? (
                   <EmptyState title="Stock levels are healthy" />
                 ) : (
-                  <ul className="divide-y">
-                    {data.lowStockAlerts.map((p) => (
-                      <li key={p.id} className="flex items-center gap-3 py-2 text-sm">
-                        <AlertTriangle className={p.stock <= 0 ? 'size-4 text-brand' : 'size-4 text-amber-500'} />
-                        <Link href={`/products/${p.id}`} className="min-w-0 flex-1 truncate hover:underline">
-                          {p.name} <span className="font-mono text-xs text-muted-foreground">{p.partNumber}</span>
+                  <ul className="-my-2 divide-y">
+                    {lowStockList.map((p) => (
+                      <li key={p.id}>
+                        <Link href={`/products/${p.id}`} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 text-sm hover:bg-slate-50">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{p.name}</span>
+                            <span className="block font-mono text-xs text-muted-foreground">{p.partNumber}</span>
+                          </span>
+                          <span className={cn('text-right tabular-nums', p.stock <= 0 ? 'text-brand' : 'text-amber-600')}>
+                            {p.stock <= 0 ? 'Out of stock' : `${p.stock} left`}
+                          </span>
                         </Link>
-                        <span className="tabular-nums">
-                          {p.stock} / {p.lowStockThreshold}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Section>
-            ) : null}
-
-            {data.catalog ? (
-              <Section title="Recently added products">
-                {data.catalog.recentProducts.length === 0 ? (
-                  <EmptyState title="No products yet" />
-                ) : (
-                  <ul className="divide-y">
-                    {data.catalog.recentProducts.map((p) => (
-                      <li key={p.id} className="flex items-center gap-3 py-2 text-sm">
-                        <Link href={`/products/${p.id}`} className="min-w-0 flex-1 truncate hover:underline">
-                          {p.name}
-                        </Link>
-                        <span className="text-xs text-muted-foreground">{p.brand.name}</span>
-                        <StatusBadge status={p.status} />
-                        <span className="w-24 text-right text-xs text-muted-foreground">{formatDate(p.createdAt)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Section>
-            ) : null}
-
-            {data.marketing ? (
-              <Section title="Ending in the next 14 days">
-                {data.marketing.expiringCoupons.length + data.marketing.expiringPromotions.length === 0 ? (
-                  <EmptyState title="Nothing ends soon" />
-                ) : (
-                  <ul className="divide-y">
-                    {data.marketing.expiringCoupons.map((c) => (
-                      <li key={c.id} className="flex items-center gap-3 py-2 text-sm">
-                        <StatusBadge status="coupon" label="Coupon" tone="info" />
-                        <Link href={`/coupons/${c.id}`} className="flex-1 font-mono hover:underline">
-                          {c.code}
-                        </Link>
-                        <span className="text-xs text-muted-foreground">{formatDate(c.endsAt)}</span>
-                      </li>
-                    ))}
-                    {data.marketing.expiringPromotions.map((p) => (
-                      <li key={p.id} className="flex items-center gap-3 py-2 text-sm">
-                        <StatusBadge status="promo" label="Promotion" tone="neutral" />
-                        <Link href={`/promotions/${p.id}`} className="min-w-0 flex-1 truncate hover:underline">
-                          {p.title}
-                        </Link>
-                        <span className="text-xs text-muted-foreground">{formatDate(p.endsAt)}</span>
                       </li>
                     ))}
                   </ul>

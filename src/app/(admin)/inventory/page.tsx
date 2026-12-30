@@ -280,10 +280,10 @@ function BulkStockBody({ onClose }: { onClose: () => void }) {
   );
 }
 
-function StockTab({ initialSearch }: { initialSearch: string }) {
+function StockTab({ initialSearch, initialStock }: { initialSearch: string; initialStock: string }) {
   const { can } = useSession();
   const canWrite = can('inventory.write');
-  const list = useListState({ brandId: '', categoryId: '', stock: '' }, { search: initialSearch });
+  const list = useListState({ brandId: '', categoryId: '', stock: initialStock }, { search: initialSearch });
   const brands = useBrands();
   const categories = useCategories();
   const query = useQuery({ queryKey: ['inventory', list.params], queryFn: () => api.get<Paginated<InventoryRow>>('inventory', list.params), placeholderData: (p) => p });
@@ -474,7 +474,7 @@ function InventoryView() {
           <TabsTrigger value="movements">Movements</TabsTrigger>
         </TabsList>
         <TabsContent value="stock">
-          <StockTab initialSearch={url.get('search') ?? ''} />
+          <StockTab initialSearch={url.get('search') ?? ''} initialStock={['in', 'low', 'out'].includes(url.get('stock') ?? '') ? url.get('stock')! : ''} />
         </TabsContent>
         <TabsContent value="movements">
           <MovementsTab />

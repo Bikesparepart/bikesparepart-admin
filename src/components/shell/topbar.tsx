@@ -18,8 +18,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { NAVIGATION, SECTION_LABELS } from '@/config/navigation';
+import { firstSegment, SECTION_LABELS } from '@/config/navigation';
 import { useSession } from '@/hooks/use-session';
+import { useVisibleSections } from './sidebar';
 import { api } from '@/lib/api';
 import { formatDate, formatMoney, initials } from '@/lib/format';
 import type { CustomerListItem, DashboardSummary, OrderListItem, Paginated, ProductListItem } from '@/types/api';
@@ -116,7 +117,15 @@ function GlobalSearch() {
     enabled: enabled && can('customers.read'),
   });
 
-  const pages = NAVIGATION.flatMap((g) => g.items).filter((item) => can(...item.permissions));
+  // Every page stays searchable, including the old names ("inventory", "audit logs").
+  const pages = useVisibleSections().flatMap((section) =>
+    section.tabs.map((tab) => ({
+      href: tab.href,
+      icon: section.icon,
+      title: tab.title === section.title ? tab.title : `${section.title} · ${tab.title}`,
+      keywords: firstSegment(tab.href).replace(/-/g, ' '),
+    })),
+  );
   const go = (href: string) => {
     setOpen(false);
     setText('');
@@ -139,7 +148,7 @@ function GlobalSearch() {
           <CommandEmpty>{loading ? 'Searching…' : term.length < 2 ? 'Type at least 2 characters.' : 'No results.'}</CommandEmpty>
           <CommandGroup heading="Pages">
             {pages.map((page) => (
-              <CommandItem key={page.href} value={`page ${page.title}`} onSelect={() => go(page.href)}>
+              <CommandItem key={page.href} value={`page ${page.title} ${page.keywords}`} onSelect={() => go(page.href)}>
                 <page.icon /> {page.title}
               </CommandItem>
             ))}
